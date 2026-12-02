@@ -1,7 +1,5 @@
 """roster_grid.py - The squadron grid: its rows, colours and drawing."""
 
-import hashlib
-import json
 from calendar import monthrange
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -50,8 +48,21 @@ SCROLL_PX = 18
 ROW_HEIGHT = JsCode(
     f"function(p) {{ return p.data.id.startsWith('note:') ? {NOTE_PX} : {ROW_PX}; }}"
 )
-# Python works out each cell's classes, so the grid only has to look them up.
-CELL_CLASS = JsCode("function(p) { return p.data[p.colDef.field + '|cls']; }")
+# Every colour and mark a cell can have.
+STATUSES = ("y", "n", "tbc", "c")
+CELL_CLASSES = (
+    "ans", "s-blank", *(f"s-{s}" for s in STATUSES), "has-comment", "has-pending",
+    *(f"to-{c}" for c in CHOICES), "note-cell", "note-label", "count-cell",
+    "count-label", "left",
+)
+# So a cell saved from Y to N turns red, not red and green at once.
+CELL_CLASS_RULES = {
+    cls: JsCode(
+        "function(p) { return (p.data[p.colDef.field + '|cls'] || '')"
+        f".split(' ').includes('{cls}'); }}"
+    )
+    for cls in CELL_CLASSES
+}
 # Sends the tapped row (none for a header) and column; the time makes a repeat new.
 CLICK = JsCode(
     "function({eventData}) {"
@@ -346,7 +357,7 @@ def _css(theme: str) -> dict:
             "color": p["y"][1],
         },
     }
-    for status in ("y", "n", "tbc", "c"):
+    for status in STATUSES:
         bg, ink = p[status]
         css[f".ag-cell.s-{status}"] = {"background-color": bg, "color": ink}
     # The badge's text is the answer asked for.
@@ -401,7 +412,7 @@ def draw_grid(ref: dict, grid: dict, day: str | None = None) -> None:
         "columnDefs": columns,
         "defaultColDef": {"sortable": False, "resizable": False,
                           "suppressMovable": True, "suppressHeaderMenuButton": True,
-                          "cellClass": CELL_CLASS},
+                          "cellClassRules": CELL_CLASS_RULES},
         "pinnedTopRowData": top,
         "pinnedBottomRowData": bottom,
         # Without our ids the library uses its own, which pinned rows lack.
@@ -414,7 +425,6 @@ def draw_grid(ref: dict, grid: dict, day: str | None = None) -> None:
         "suppressNoRowsOverlay": True,
     }
     frame = pd.DataFrame(rows, columns=list(top[0]))
-    version = hashlib.md5(json.dumps(grid, sort_keys=True).encode()).hexdigest()
     AgGrid(
         frame,
         gridOptions=options,
@@ -426,8 +436,9 @@ def draw_grid(ref: dict, grid: dict, day: str | None = None) -> None:
         data_return_mode="CUSTOM",
         custom_jscode_for_grid_return=CLICK,
         update_on=["cellClicked", "columnHeaderClicked"],
-        # New data, new grid; updating in place leaves stale classes and rows.
-        key=f"roster_grid_{ref['id']}_{day}_{version}",
+        # Stays the same after a save, so the grid updates instead of reloading.
+        key=f"roster_grid_{ref['id']}_{day}",
+        server_sync_strategy="server_wins",
         callback=clicked,
     )
     st.caption("Hover a cell for its comment and who set it. Tap a cell to open it.")
