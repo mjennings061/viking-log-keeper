@@ -222,6 +222,14 @@ def sign_in_bar(squadron: str) -> None:
                                       on_click=_verify, args=(squadron,))
             st.button(f"Not {name}?", type="tertiary",
                       on_click=lambda: state.update(roster_step="who"))
+            # CSS hides the hint for 10 s, so only people still waiting see it.
+            st.html("<style>.st-key-roster_quarantine *"
+                    "{animation:roster-quarantine-wait 10s}"
+                    "@keyframes roster-quarantine-wait"
+                    "{from,to{visibility:hidden}}</style>")
+            with st.container(key="roster_quarantine"):
+                st.caption("Still not received the email? [Check your quarantine]"
+                           "(https://security.microsoft.com/quarantine).")
         if error := state.pop("roster_signin_error", None):
             st.error(error)
 
