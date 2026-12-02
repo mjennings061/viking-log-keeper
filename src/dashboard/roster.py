@@ -155,9 +155,8 @@ def _open_tapped(squadron: str, grid: dict) -> None:
         answer_dialog(squadron, grid, row, col)
 
 
-@st.fragment
 def _squadron_grid(squadron: str, ref: dict, grid: dict) -> None:
-    """The grid and its key; a tap reruns only this, not the whole app.
+    """The grid and its key.
 
     Args:
         squadron (str): Database name of the squadron.
@@ -283,14 +282,14 @@ def _decide(squadron: str, change: dict, approve: bool) -> None:
     """Approve or reject a change; a callback, so the panel redraws after."""
     if approve:
         path, body = f"/roster/changes/{change['changeId']}/approve", None
-        done = f"Approved. {change['name']} is emailed."
+        done = "Approved."
     else:
         reason = (st.session_state.get(f"reject_{change['changeId']}") or "").strip()
         if not reason:
-            flash("Give a reason. It is emailed to them.")
+            flash("Give a reason.")
             return
         path, body = f"/roster/changes/{change['changeId']}/reject", {"comment": reason}
-        done = f"Rejected. {change['name']} is emailed your reason."
+        done = "Rejected."
     try:
         write(squadron, "POST", path, body)
     except RosterError as exc:
@@ -333,6 +332,35 @@ def _changes_panel(squadron: str) -> None:
                           on_click=_decide, args=(squadron, change, False))
 
 
+def _toast() -> None:
+    """Show the message left by the last save, once."""
+    if message := st.session_state.pop("roster_flash", None):
+        st.toast(message)
+
+
+@st.fragment
+def _roster_body(squadron: str, ref: dict, layout: str) -> None:
+    """The grid or Your dates, then changes waiting; a tap updates only this part of the page.
+
+    Args:
+        squadron (str): Database name of the squadron.
+        ref (dict): Which grid is on show.
+        layout (str): Whether the person chose the grid or Your dates."""
+    _toast()
+    # After a save the roster is fetched again, which can fail.
+    try:
+        grid = read(squadron, f"{grid_path(ref)}/grid")
+    except RosterError:
+        logger.error("Failed to load the roster.", exc_info=True)
+        st.error("Could not load the roster. Try again shortly.")
+        return
+    if signed_in() and layout == YOUR_DATES:
+        _your_dates(squadron, grid)
+    else:
+        _squadron_grid(squadron, ref, grid)
+    _changes_panel(squadron)
+
+
 def roster_page(squadron: str, cookie_manager) -> None:
     """Display squadron availability, and let people sign in to edit it.
 
@@ -340,8 +368,7 @@ def roster_page(squadron: str, cookie_manager) -> None:
         squadron (str): Database name of the squadron.
         cookie_manager: The dashboard's cookie manager component."""
     st.header("Roster")
-    if flash := st.session_state.pop("roster_flash", None):
-        st.toast(flash)
+    _toast()
 
     # main.py logs the user out on an uncaught error, so nothing escapes here.
     try:
@@ -371,8 +398,4 @@ def roster_page(squadron: str, cookie_manager) -> None:
         early = " Some dates have already frozen." if grid["frozenDates"] else ""
         st.caption(f"Freezes on {fmt_date(grid['freezeAt'])}.{early}")
 
-    if signed_in() and layout == YOUR_DATES:
-        _your_dates(squadron, grid)
-    else:
-        _squadron_grid(squadron, ref, grid)
-    _changes_panel(squadron)
+    _roster_body(squadron, ref, layout)
