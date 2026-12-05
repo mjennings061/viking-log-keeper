@@ -2,7 +2,8 @@
 
 from datetime import date
 
-from dashboard.roster_grid import BLANK, coming_on, grid_rows, order_grids, plain
+from dashboard.roster_grid import (
+    BLANK, CELL_CLASSES, coming_on, grid_rows, order_grids, plain)
 from dashboard.roster_api import error_message
 
 # Who set an answer, as every entry carries it.
@@ -99,6 +100,15 @@ def test_note_rows_sit_on_top_and_leavers_are_tagged():
     sly = {**GRID, "days": {"2026-11-07": {"event": f"{split}alert(1){split}"}}}
     note = grid_rows(sly)[1][0]
     assert "::JSCODE::" not in note["2026-11-07"] + note["2026-11-07|tip"]
+
+
+def test_every_cell_class_has_a_rule():
+    """Every colour and mark a cell can have shows, and goes again when it should."""
+    rows, top, bottom = grid_rows(GRID)
+    used = {cls for row in rows + top + bottom
+            for field, value in row.items() if field.endswith("|cls")
+            for cls in value.split()}
+    assert used <= set(CELL_CLASSES)
 
 
 def test_grid_without_newer_fields_still_draws():

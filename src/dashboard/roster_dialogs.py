@@ -87,7 +87,7 @@ def answer_dialog(squadron: str, grid: dict, person_id: str, day: str,
         st.caption("This date has frozen. Your change goes to an admin, and your "
                    "answer stays as it is until they approve it.")
     if is_admin() and pend:
-        st.caption("Saving closes the waiting change as superseded and emails them.")
+        st.caption("Saving closes the waiting change as superseded.")
     if is_admin() and person_id != st.session_state["roster_me"]["personId"]:
         st.caption(f"You are setting {row['name']}'s answer. "
                    "It is recorded under your name.")

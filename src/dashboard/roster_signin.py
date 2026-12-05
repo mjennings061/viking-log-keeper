@@ -238,7 +238,7 @@ def sign_in_bar(squadron: str) -> None:
 
 
 def write(squadron: str, method: str, path: str, body: dict | None = None) -> dict:
-    """Write as the signed-in person; a lapsed session signs them out.
+    """Write as the signed-in person; a lapsed session signs them out and reruns.
 
     Args:
         squadron (str): Database name of the squadron.
@@ -250,10 +250,13 @@ def write(squadron: str, method: str, path: str, body: dict | None = None) -> di
         dict: The API's response body.
 
     Raises:
-        RosterError: The API refused or could not be reached."""
+        RosterError: The API refused or could not be reached; a 401 reruns instead."""
     try:
         return send(squadron, method, path, st.session_state.get("roster_token"), body)
     except RosterError as exc:
         if exc.status == 401:
             drop_sign_in()
+            flash(str(exc))
+            # Signed out; rerun the whole app so the sign-in bar and cookie catch up.
+            st.rerun()
         raise
