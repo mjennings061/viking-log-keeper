@@ -247,15 +247,19 @@ def _your_dates(squadron: str, grid: dict) -> None:
             line += " · :orange[🔒 Frozen]" if day in grid["frozenDates"] else ""
             st.markdown(line)
             args = (squadron, grid, day)
+            # _tap sets these keys, so seed them here; passing defaults too makes Streamlit warn.
+            state = st.session_state
+            state.setdefault(f"yd_status_{day}", status)
+            state.setdefault(f"yd_part_{day}", (entry or {}).get("part") or "All day")
+            state.setdefault(f"yd_comment_{day}", (entry or {}).get("comment") or "")
             st.segmented_control(
-                f"Answer for {long(day)}", ["Y", "N", "TBC", "C"], default=status,
+                f"Answer for {long(day)}", ["Y", "N", "TBC", "C"],
                 key=f"yd_status_{day}", label_visibility="collapsed",
                 on_change=_tap, args=args,
             )
             if status == "Y":
                 st.segmented_control(
                     "Coming for", ["All day", "AM", "PM"],
-                    default=(entry or {}).get("part") or "All day",
                     # Re-tapping AM must not unpick it and save the whole day.
                     required=True,
                     key=f"yd_part_{day}", on_change=_tap, args=args,
@@ -263,7 +267,7 @@ def _your_dates(squadron: str, grid: dict) -> None:
             if status in ("N", "TBC", "C"):
                 st.text_input(
                     "Which course?" if status == "C" else "Comment (optional)",
-                    value=(entry or {}).get("comment") or "", max_chars=200,
+                    max_chars=200,
                     key=f"yd_comment_{day}", on_change=_tap, args=args,
                 )
             elif entry and entry.get("comment"):
