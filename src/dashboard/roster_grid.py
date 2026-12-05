@@ -53,7 +53,7 @@ STATUSES = ("y", "n", "tbc", "c")
 CELL_CLASSES = (
     "ans", "s-blank", *(f"s-{s}" for s in STATUSES), "has-comment", "has-pending",
     *(f"to-{c}" for c in CHOICES), "note-cell", "note-label", "count-cell",
-    "count-label", "left",
+    "count-label", "left", "unseen",
 )
 # So a cell saved from Y to N turns red, not red and green at once.
 CELL_CLASS_RULES = {
@@ -110,11 +110,11 @@ def fmt_date(day: str) -> str:
 
 
 def when(stamp: str | None) -> str:
-    """'14 Sep, 19:02' in UK time, from the API's UTC timestamp."""
+    """'14 Sep 19:02' in UK time, from the API's UTC timestamp."""
     if not stamp:
         return ""
     t = datetime.fromisoformat(stamp.replace("Z", "+00:00")).astimezone(UK)
-    return f"{t.day} {t:%b, %H:%M}"
+    return f"{t.day} {t:%b %H:%M}"
 
 
 def describe(status: str | None, part: str | None = None) -> str:
@@ -194,6 +194,11 @@ def _answer_tip(entry: dict | None, pend: dict | None) -> str:
         if entry.get("comment"):
             lines.append(f'"{entry["comment"]}"')
         lines.append(f"Set by {entry['updatedByName']}, {when(entry['updatedAt'])}")
+        if entry.get("acknowledgedAt"):
+            lines.append(f"Acknowledged by {entry['acknowledgedByName']}, "
+                         f"{when(entry['acknowledgedAt'])}")
+        elif entry.get("afterFreeze"):
+            lines.append("Changed after the freeze, not yet acknowledged")
     if pend:
         lines += [
             "",
@@ -254,6 +259,9 @@ def grid_rows(grid: dict) -> tuple[list[dict], list[dict], list[dict]]:
                 # The badge shows the answer asked for, beside the current one.
                 asked = pend.get("toPart") or pend["toStatus"]
                 classes += ["has-pending", f"to-{asked}"]
+            # A change after the freeze that no admin has acknowledged yet.
+            if entry and entry.get("afterFreeze") and not entry.get("acknowledgedAt"):
+                classes.append("unseen")
             # A half day is still a Y, so it counts.
             if entry and entry["status"] == "Y":
                 coming[day] += 1
@@ -340,6 +348,8 @@ def _css(theme: str) -> dict:
             "vertical-align": "super",
             "margin-left": "3px",
         },
+        # A bar along the bottom, as the corner and outline already have meanings.
+        ".ag-cell.unseen": {"box-shadow": f"inset 0 -3px 0 {p['pend']}"},
         ".ag-cell.left::after": {
             "content": '"left"',
             "font-size": "12px",
@@ -372,7 +382,8 @@ def show_key() -> None:
         ":green-badge[Y] Coming · :green-badge[AM] :green-badge[PM] Half day · "
         ":red-badge[N] Not coming · :orange-badge[TBC] Not sure yet · "
         ":blue-badge[C] On a course · :gray-badge[-] Not answered · "
-        "Corner mark: has a comment · Dashed outline: change waiting"
+        "Corner mark: has a comment · Dashed outline: change waiting · "
+        "Bar under: changed after the freeze, not yet acknowledged"
     )
 
 

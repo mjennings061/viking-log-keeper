@@ -59,6 +59,14 @@ def answer_dialog(squadron: str, grid: dict, person_id: str, day: str,
         st.markdown(f":orange[Waiting for approval: "
                     f"{describe(pend['toStatus'], pend.get('toPart'))}, "
                     f'"{plain(pend["reason"])}".]')
+    if entry and entry.get("acknowledgedAt"):
+        st.caption(f"Acknowledged by {entry['acknowledgedByName']}, "
+                   f"{when(entry['acknowledgedAt'])}.")
+    elif is_admin() and entry and entry.get("afterFreeze"):
+        st.markdown(":orange[Changed after the freeze, not yet acknowledged.]")
+        if st.button("Acknowledge"):
+            save(squadron, "POST", f"/roster/people/{person_id}/days/{day}/acknowledge",
+                 {"updatedAt": entry["updatedAt"]}, "Acknowledged")
 
     if not can_edit(person_id):
         if not signed_in():

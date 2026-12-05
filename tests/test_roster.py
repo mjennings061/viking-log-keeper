@@ -1,9 +1,12 @@
 """test_roster.py - Behaviour of the roster grid and its API errors."""
 
+import inspect
 from datetime import date
+from unittest.mock import MagicMock
 
 from dashboard.roster_grid import (
     BLANK, CELL_CLASSES, coming_on, grid_rows, order_grids, plain)
+from dashboard import roster_dialogs
 from dashboard.roster_api import error_message
 
 # Who set an answer, as every entry carries it.
@@ -72,6 +75,44 @@ def test_cells_show_the_answer_and_mark_comments_and_waiting_changes():
     assert ann["2026-11-08"] == BLANK
     # A member's comment shows as words, never as a link or outside image.
     assert plain("![x](http://a.b/p.png)") == r"!\[x](http://a.b/p.png)"
+
+
+def test_changes_after_the_freeze_are_marked_until_acknowledged():
+    """The bar and hover name what is still to see, then who saw it and when."""
+    seen = {"acknowledgedByName": "Sam Reid", "acknowledgedAt": "2026-12-05T13:20:00Z"}
+    entries = {"2026-11-07": {"status": "Y", "afterFreeze": True, **BY},
+               "2026-11-08": {"status": "N", "afterFreeze": True, **BY, **seen}}
+    grid = {**GRID, "rows": [{"personId": "1", "name": "Joe", "entries": entries}]}
+    joe = grid_rows(grid)[0][0]
+
+    assert "unseen" in joe["2026-11-07|cls"]
+    assert set(joe["2026-11-07|cls"].split()) <= set(CELL_CLASSES)
+    assert "not yet acknowledged" in joe["2026-11-07|tip"]
+    assert "unseen" not in joe["2026-11-08|cls"]
+    assert "Acknowledged by Sam Reid, 5 Dec 13:20" in joe["2026-11-08|tip"]
+
+
+def test_admins_acknowledge_the_answer_they_saw(monkeypatch):
+    """Acknowledge posts the cell's updatedAt; members get no button."""
+    entries = {"2026-11-07": {"status": "Y", "afterFreeze": True, **BY}}
+    grid = {**GRID, "rows": [{"personId": "1", "name": "Joe", "entries": entries}]}
+    fake_st, save = MagicMock(), MagicMock()
+    fake_st.button.return_value = True
+    monkeypatch.setattr(roster_dialogs, "st", fake_st)
+    monkeypatch.setattr(roster_dialogs, "save", save)
+    monkeypatch.setattr(roster_dialogs, "can_edit", lambda _: False)
+    monkeypatch.setattr(roster_dialogs, "signed_in", lambda: True)
+    dialog = inspect.unwrap(roster_dialogs.answer_dialog)
+
+    monkeypatch.setattr(roster_dialogs, "is_admin", lambda: False)
+    dialog("sq", grid, "1", "2026-11-07")
+    save.assert_not_called()
+
+    monkeypatch.setattr(roster_dialogs, "is_admin", lambda: True)
+    dialog("sq", grid, "1", "2026-11-07")
+    save.assert_called_once_with(
+        "sq", "POST", "/roster/people/1/days/2026-11-07/acknowledge",
+        {"updatedAt": BY["updatedAt"]}, "Acknowledged")
 
 
 def test_picking_a_day_keeps_only_y_and_tbc():
