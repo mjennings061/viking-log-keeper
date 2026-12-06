@@ -49,6 +49,8 @@ def drop_sign_in() -> None:
         st.session_state.pop(key, None)
     # None means clear it; sync_cookie does the write.
     st.session_state["roster_cookie"] = None
+    # The browser reports the old cookie for a run or two, so never restore it.
+    st.session_state["roster_checked"] = True
 
 
 def sync_cookie(cookie_manager) -> None:
@@ -84,18 +86,24 @@ def restore(squadron: str, cookie_manager) -> None:
         cookie_manager: The dashboard's cookie manager component."""
     if signed_in() or st.session_state.get("roster_checked"):
         return
+    # The browser hands cookies over a run or two late; its reply reruns the page.
+    cookie = cookie_manager.get(ROSTER_COOKIE)
+    if not cookie:
+        return
     st.session_state["roster_checked"] = True
-    token = decrypt_value(cookie_manager.get(ROSTER_COOKIE) or "")
+    token = decrypt_value(cookie)
     if not token:
         return
     try:
         me = call(squadron, "GET", "/roster/auth/me", token)
     except RosterError as exc:
+        logger.warning("Could not restore the roster sign-in (%s): %s", exc.status, exc)
         # Expired or a leaver; anything else may be the API asleep, so keep it.
         if exc.status == 401:
             drop_sign_in()
         return
     st.session_state.update(roster_token=token, roster_me=me, roster_layout=_layout())
+    logger.info("Restored a remembered roster sign-in.")
 
 
 def _layout() -> str:
