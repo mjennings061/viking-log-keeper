@@ -418,6 +418,26 @@ def show_key() -> None:
     )
 
 
+def answer_colours(key: str, options: list[str]) -> None:
+    """Show the picked answer button in its grid colour.
+
+    Args:
+        key (str): Start of the buttons' widget keys, e.g. 'yd_status_'.
+        options (list[str]): The buttons, in the order shown."""
+    palette = PALETTE[st.context.theme.type or "light"]
+    picked = f'[class*="st-key-{key}"] button[aria-checked="true"]'
+    rules = ""
+    for position, option in enumerate(options, 1):
+        # Half days and whole days are all a Y
+        status = option.lower() if option in ("N", "TBC", "C") else "y"
+        background, ink = palette[status]
+        # Hard rules so hovering doesn't flip it back to red
+        rules += (f"{picked}:nth-of-type({position}){{"
+                  f"background:{background}!important;color:{ink}!important;"
+                  f"border-color:{ink}!important}}")
+    st.html(f"<style>{rules}</style>")
+
+
 def clicked(response) -> None:
     """Remember which cell was tapped; the page opens it after the grid."""
     st.session_state["roster_open"] = response.get("row"), response.get("col")
