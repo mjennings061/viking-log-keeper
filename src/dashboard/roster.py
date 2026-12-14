@@ -19,6 +19,7 @@ from dashboard.roster_dialogs import (
 )
 from dashboard.roster_grid import (
     UK,
+    answer_colours,
     check_by_box,
     choice_of,
     day_mon,
@@ -248,6 +249,8 @@ def _your_dates(squadron: str, grid: dict) -> None:
     days = grid.get("days") or {}
     answered = sum(day in entries for day in grid["dates"])
     st.markdown(f"**{answered} of {len(grid['dates'])}** answered")
+    answer_colours("yd_status_", ["Y", "N", "TBC", "C"])
+    answer_colours("yd_part_", ["All day", "AM", "PM"])
 
     for day in grid["dates"]:
         entry, pend = entries.get(day), pending.get(day)

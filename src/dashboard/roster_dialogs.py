@@ -9,6 +9,7 @@ from dashboard.roster_api import RosterError
 from dashboard.roster_grid import (
     CHOICES,
     NOTE_ROWS,
+    answer_colours,
     check_by_box,
     choice_of,
     day_mon,
@@ -77,6 +78,7 @@ def answer_dialog(squadron: str, grid: dict, person_id: str, day: str,
 
     # Keyed per cell, so a dialog closed unsaved cannot carry over to the next one.
     cell = f"{person_id}_{day}_{preset}"
+    answer_colours("answer_", CHOICES)
     choice = st.segmented_control("Answer", CHOICES, key=f"answer_{cell}",
                                   default=preset or choice_of(entry))
     # A member changing a frozen answer asks; a comment-only edit just saves.
