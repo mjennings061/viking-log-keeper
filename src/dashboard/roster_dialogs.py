@@ -1,6 +1,7 @@
 """roster_dialogs.py - The pop-ups for answers, notes and grid admin."""
 
-from datetime import timedelta
+from datetime import date, timedelta
+from types import EllipsisType
 
 import streamlit as st
 
@@ -8,6 +9,7 @@ from dashboard.roster_api import RosterError
 from dashboard.roster_grid import (
     CHOICES,
     NOTE_ROWS,
+    check_by_box,
     choice_of,
     day_mon,
     describe,
@@ -90,6 +92,13 @@ def answer_dialog(squadron: str, grid: dict, person_id: str, day: str,
     # Keyed on asking too, or the old comment stays in the box and passes as a reason.
     comment = st.text_input(label, value=start, max_chars=200,
                             key=f"comment_{cell}_{asking}")
+    saved = (entry or {}).get("checkBy") if choice_of(entry) == "TBC" else None
+    check_by = ...
+    if choice == "TBC":
+        picked = check_by_box(day, saved, f"check_by_{cell}")
+        # Only send the date if they picked a new one
+        if picked != (saved and parse_day(saved)):
+            check_by = picked
 
     if asking:
         st.caption("This date has frozen. Your change goes to an admin, and your "
@@ -109,7 +118,8 @@ def answer_dialog(squadron: str, grid: dict, person_id: str, day: str,
             st.error("Say which course. C needs a comment.")
         else:
             try:
-                flash(put_answer(squadron, person_id, day, choice, comment))
+                flash(put_answer(squadron, person_id, day, choice, comment,
+                                 check_by))
             except RosterError as exc:
                 st.error(str(exc))
             else:
@@ -235,8 +245,18 @@ def save(squadron: str, method: str, path: str, body: dict | None, done: str) ->
     st.rerun()
 
 
-def put_answer(squadron: str, person_id: str, day: str, choice: str, comment: str):
+def put_answer(squadron: str, person_id: str, day: str, choice: str, comment: str,
+               check_by: date | None | EllipsisType = ...):
     """Send one answer; the API decides if it lands or waits for approval.
+
+    Args:
+        squadron (str): Database name of the squadron.
+        person_id (str): Whose row.
+        day (str): ISO date being answered.
+        choice (str): One of CHOICES, such as TBC or AM.
+        comment (str): The words that go with it, blank for none.
+        check_by (date | None | EllipsisType): A TBC's new check-by date, None
+            to clear it, or ... to leave it out so the API keeps the saved one.
 
     Returns:
         str: The toast to show.
@@ -245,6 +265,9 @@ def put_answer(squadron: str, person_id: str, day: str, choice: str, comment: st
         RosterError: The API refused or could not be reached."""
     status, part = split_choice(choice)
     body = {"status": status, "part": part, "comment": comment.strip() or None}
+    # No date sent means the old one stays put
+    if check_by is not ...:
+        body["checkBy"] = check_by and check_by.isoformat()
     result = write(squadron, "PUT", f"/roster/people/{person_id}/days/{day}", body)
     if result.get("applied", True):
         return "Saved"

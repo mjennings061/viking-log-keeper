@@ -124,6 +124,37 @@ def describe(status: str | None, part: str | None = None) -> str:
     return f"Y, {part} only" if part else status
 
 
+def check_by_box(day: str, saved: str | None, key: str, **kwargs) -> date | None:
+    """The 'When will you know by?' box for a TBC, if any date is left to pick.
+
+    Args:
+        day (str): ISO date being answered.
+        saved (str | None): The check-by date already saved, as ISO.
+        key (str): Widget key.
+        **kwargs: Passed on to st.date_input, such as on_change.
+
+    Returns:
+        date | None: The date in the box, or the saved one if no box shows."""
+    first = datetime.now(UK).date() + timedelta(days=1)
+    last = parse_day(day) - timedelta(days=1)
+    old = parse_day(saved) if saved else None
+    # Nothing to pick when the flying day is tomorrow or sooner
+    if last < first:
+        return old
+    # Fill in the saved date this way so the box can still be emptied
+    st.session_state.setdefault(key, old)
+    return st.date_input(
+        "When will you know by?",
+        value=None,
+        # Let a date that has already passed still show
+        min_value=min(first, old or first),
+        max_value=last,
+        key=key,
+        format="DD/MM/YYYY",
+        **kwargs,
+    )
+
+
 def plain(text: str) -> str:
     """A member's words, safe to show on the page as Markdown."""
     # Escaping [ stops links and outside images from rendering.
