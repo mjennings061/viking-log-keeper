@@ -6,7 +6,7 @@ from unittest.mock import MagicMock
 
 from dashboard.roster_grid import (
     BLANK, CELL_CLASSES, coming_on, grid_rows, order_grids, plain)
-from dashboard import roster_dialogs
+from dashboard import roster, roster_dialogs
 from dashboard.roster_api import error_message
 
 # Who set an answer, as every entry carries it.
@@ -113,6 +113,72 @@ def test_admins_acknowledge_the_answer_they_saw(monkeypatch):
     save.assert_called_once_with(
         "sq", "POST", "/roster/people/1/days/2026-11-07/acknowledge",
         {"updatedAt": BY["updatedAt"]}, "Acknowledged")
+
+
+def test_answers_send_a_check_by_date_only_when_given(monkeypatch):
+    """A picked or cleared date goes up; otherwise the API keeps the saved one."""
+    write = MagicMock(return_value={"applied": True})
+    monkeypatch.setattr(roster_dialogs, "write", write)
+
+    roster_dialogs.put_answer("sq", "1", "2026-11-07", "TBC", "")
+    roster_dialogs.put_answer("sq", "1", "2026-11-07", "TBC", "", date(2026, 11, 1))
+    roster_dialogs.put_answer("sq", "1", "2026-11-07", "TBC", "", None)
+
+    bodies = [c.args[3] for c in write.call_args_list]
+    assert "checkBy" not in bodies[0]
+    assert bodies[1]["checkBy"] == "2026-11-01"
+    assert bodies[2]["checkBy"] is None
+
+
+def test_the_dialog_sends_a_tbc_date_only_when_it_changed(monkeypatch):
+    """Saving with the saved date untouched leaves it out, so it cannot undo another."""
+    entries = {"2026-11-07": {"status": "TBC", "checkBy": "2026-11-01", **BY}}
+    grid = {**GRID, "frozenDates": [],
+            "rows": [{"personId": "1", "name": "Joe", "entries": entries}]}
+    fake_st, put = MagicMock(), MagicMock(return_value="Saved")
+    fake_st.segmented_control.return_value = "TBC"
+    fake_st.text_input.return_value = ""
+    fake_st.button.return_value = True
+    monkeypatch.setattr(roster_dialogs, "st", fake_st)
+    monkeypatch.setattr(roster_dialogs, "put_answer", put)
+    monkeypatch.setattr(roster_dialogs, "flash", MagicMock())
+    monkeypatch.setattr(roster_dialogs, "can_edit", lambda _: True)
+    monkeypatch.setattr(roster_dialogs, "is_admin", lambda: False)
+    dialog = inspect.unwrap(roster_dialogs.answer_dialog)
+
+    for picked in (date(2026, 11, 1), date(2026, 11, 3)):
+        monkeypatch.setattr(roster_dialogs, "check_by_box", lambda *_, p=picked: p)
+        dialog("sq", grid, "1", "2026-11-07")
+
+    assert [c.args[-1] for c in put.call_args_list] == [..., date(2026, 11, 3)]
+
+
+def test_your_dates_sends_a_tbc_date_only_when_the_box_changed(monkeypatch):
+    """A comment edit keeps the saved date, a pick sends it, other rows get no box."""
+    entries = {"2026-11-07": {"status": "TBC", "checkBy": "2026-11-01", **BY},
+               "2026-11-08": {"status": "Y", **BY}}
+    grid = {**GRID, "frozenDates": [],
+            "rows": [{"personId": "1", "name": "Joe", "entries": entries}]}
+    fake_st, put = MagicMock(), MagicMock(return_value="Saved")
+    monkeypatch.setattr(roster, "st", fake_st)
+    monkeypatch.setattr(roster, "put_answer", put)
+    monkeypatch.setattr(roster, "flash", MagicMock())
+    monkeypatch.setattr(roster, "is_admin", lambda: False)
+
+    def tap(day, new_check_by=False, **fields):
+        fake_st.session_state = {"roster_me": {"personId": "1"}} | {
+            f"yd_{name}_{day}": value for name, value in fields.items()}
+        roster._tap("sq", grid, day, new_check_by)
+        return fake_st.session_state
+
+    first = tap("2026-11-07", status="TBC", comment="Ask work")
+    tap("2026-11-07", True, status="TBC", comment="", check=date(2026, 11, 3))
+    # A date left over from when this row was TBC
+    last = tap("2026-11-08", status="N", comment="", check=date(2026, 11, 1))
+
+    assert [c.args[-1] for c in put.call_args_list] == [..., date(2026, 11, 3), ...]
+    assert first["yd_check_2026-11-07"] == date(2026, 11, 1)
+    assert "yd_check_2026-11-08" not in last
 
 
 def test_picking_a_day_keeps_only_y_and_tbc():

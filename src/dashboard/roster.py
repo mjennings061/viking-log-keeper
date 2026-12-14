@@ -19,6 +19,7 @@ from dashboard.roster_dialogs import (
 )
 from dashboard.roster_grid import (
     UK,
+    check_by_box,
     choice_of,
     day_mon,
     describe,
@@ -27,6 +28,7 @@ from dashboard.roster_grid import (
     grid_path,
     long,
     order_grids,
+    parse_day,
     plain,
     show_key,
     when,
@@ -175,23 +177,32 @@ def _squadron_grid(squadron: str, ref: dict, grid: dict) -> None:
     _open_tapped(squadron, grid)
 
 
-def _tap(squadron: str, grid: dict, day: str) -> None:
+def _tap(squadron: str, grid: dict, day: str, new_check_by: bool = False) -> None:
     """Save a tap on Your dates; one that needs words opens the dialog instead.
 
     Args:
         squadron (str): Database name of the squadron.
         grid (dict): The grid on show.
-        day (str): ISO date of the row tapped."""
+        day (str): ISO date of the row tapped.
+        new_check_by (bool): True when the TBC date box was the one changed."""
     state = st.session_state
     me = st.session_state["roster_me"]
     entry = (find_row(grid, me["personId"]).get("entries") or {}).get(day)
     status = state.get(f"yd_status_{day}")
     part = state.get(f"yd_part_{day}")
     comment = state.get(f"yd_comment_{day}")
+    # Only send the date if they just picked it
+    check_by = state.get(f"yd_check_{day}") if new_check_by else ...
+    saved = (entry or {}).get("checkBy")
     # Put the row back to the saved answer; setting, not deleting, reaches the browser.
     state[f"yd_status_{day}"] = (entry or {}).get("status")
     state[f"yd_part_{day}"] = (entry or {}).get("part") or "All day"
     state[f"yd_comment_{day}"] = (entry or {}).get("comment") or ""
+    # A TBC row gets its saved date back and any other row drops its old one
+    if (entry or {}).get("status") == "TBC":
+        state[f"yd_check_{day}"] = parse_day(saved) if saved else None
+    else:
+        state.pop(f"yd_check_{day}", None)
 
     # Tapping the answer already picked unpicks it; treat that as no change.
     if not status:
@@ -201,7 +212,7 @@ def _tap(squadron: str, grid: dict, day: str) -> None:
     # Keep the comment while the status stays the same, else start afresh.
     same = bool(entry) and entry["status"] == status
     text = (old if comment is None else comment) if same else ""
-    if choice == choice_of(entry) and text == old:
+    if choice == choice_of(entry) and text == old and check_by is ...:
         return
     if choice == "C" and not text.strip():
         if entry and entry["status"] == "C":
@@ -214,12 +225,14 @@ def _tap(squadron: str, grid: dict, day: str) -> None:
         state["roster_dialog"] = (me["personId"], day, choice)
         return
     try:
-        flash(put_answer(squadron, me["personId"], day, choice, text))
+        flash(put_answer(squadron, me["personId"], day, choice, text, check_by))
     except RosterError as exc:
         flash(str(exc))
     else:
         state[f"yd_status_{day}"], state[f"yd_comment_{day}"] = status, text
         state[f"yd_part_{day}"] = part or "All day"
+        if check_by is not ...:
+            state[f"yd_check_{day}"] = check_by
 
 
 def _your_dates(squadron: str, grid: dict) -> None:
@@ -270,6 +283,10 @@ def _your_dates(squadron: str, grid: dict) -> None:
                     max_chars=200,
                     key=f"yd_comment_{day}", on_change=_tap, args=args,
                 )
+                if status == "TBC":
+                    check_by_box(day, (entry or {}).get("checkBy"), f"yd_check_{day}",
+                                 on_change=_tap, args=args,
+                                 kwargs={"new_check_by": True})
             elif entry and entry.get("comment"):
                 st.caption(f'"{plain(entry["comment"])}"')
             if pend:
