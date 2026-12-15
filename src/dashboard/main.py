@@ -54,6 +54,8 @@ from dashboard.utils import (   # noqa: E402
     date_filter,
     get_prefilled_log_sheet,
     update_template_from_upload,
+    trainee_names,
+    trainee_launches,
 )
 from dashboard.session import (   # noqa: E402
     COOKIE_ATTRS,
@@ -396,6 +398,18 @@ def show_data_dashboard(db: Database, cookie_manager):
             ]
         else:
             commander_df = filtered_df
+
+        # Your trainee stays chosen when you change the dates
+        trainee = st.sidebar.selectbox(
+            "Filter by Trainee",
+            trainee_names(df),
+            index=None,
+            help="Cadets who've flown G/S, AGT, SCT or PAX. GIF flights don't count.",
+            placeholder="All",
+            key="filter_trainee",
+        )
+        if trainee:
+            commander_df = trainee_launches(commander_df, trainee)
         table_all_launches(commander_df)
 
     def stats_gur_page():

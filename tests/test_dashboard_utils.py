@@ -8,6 +8,8 @@ from dashboard.utils import (
     gs_cadet_count,
     gif_cadet_count,
     delta_gifs_previous_day,
+    trainee_names,
+    trainee_launches,
 )
 
 
@@ -105,6 +107,26 @@ def test_gs_cadet_count():
     # Cadet A (twice, dedup) + Cadet B => 2 unique dual G/S cadets.
     # Solo row (SecondPilot 0) excluded; SCT U/T row excluded.
     assert gs_cadet_count(df) == 2
+
+
+def _trainee_df() -> pd.DataFrame:
+    """Brown is a trainee and shares a surname with an instructor and a GIF cadet."""
+    return pd.DataFrame({
+        "Duty": ["G/S", "G/S", "G/S", "GIF", "PAX", "AGT", "GIF"],
+        "AircraftCommander": ["Ian", "Brown", "Brown", "Ian", "Ian", "Ian", "Brown"],
+        "SecondPilot": ["Brown", "-", "Smith", "Brown", "Jones", 0, "Gif Only"],
+    })
+
+
+def test_trainee_names():
+    """Leave out GIF cadets and empty seats."""
+    assert trainee_names(_trainee_df()) == ["Brown", "Jones", "Smith"]
+
+
+def test_trainee_launches():
+    """Count Brown's lesson and solo but not the other Browns."""
+    result = trainee_launches(_trainee_df(), "Brown")
+    assert list(result.index) == [0, 1]
 
 
 def test_gif_cadet_count():
