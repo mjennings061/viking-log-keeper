@@ -405,6 +405,34 @@ def gs_cadet_count(df: pd.DataFrame) -> int:
     return int(gs.loc[~_no_second_pilot(gs["SecondPilot"]), "SecondPilot"].nunique())
 
 
+def trainee_names(df: pd.DataFrame) -> list[str]:
+    """List everyone who's flown G/S, AGT, SCT or PAX as second pilot.
+
+    Args:
+        df (pd.DataFrame): The launches DataFrame.
+
+    Returns:
+        list[str]: Sorted unique trainee names.
+    """
+    trainees = df[(df["Duty"] != "GIF") & ~_no_second_pilot(df["SecondPilot"])]
+    return sorted(trainees["SecondPilot"].unique())
+
+
+def trainee_launches(df: pd.DataFrame, name: str) -> pd.DataFrame:
+    """Get a trainee's lessons and solos, leaving out GIF flights.
+
+    Args:
+        df (pd.DataFrame): The launches DataFrame.
+        name (str): The trainee's name.
+
+    Returns:
+        pd.DataFrame: The trainee's launches.
+    """
+    # Only count their solos so an instructor with the same name isn't added
+    solo = (df["AircraftCommander"] == name) & _no_second_pilot(df["SecondPilot"])
+    return df[(df["Duty"] != "GIF") & ((df["SecondPilot"] == name) | solo)]
+
+
 def gif_cadet_count(df: pd.DataFrame) -> int:
     """Total GIF cadets flown — same count as the cumulative GIF table.
 

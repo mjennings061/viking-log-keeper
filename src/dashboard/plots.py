@@ -581,6 +581,8 @@ def table_all_launches(df: pd.DataFrame):
     # Apply the SPC filter to the DataFrame.
     df = df[df["SPC"].isin(selected_spc)]
 
+    st.metric("Launches", len(df))
+
     # Format the date.
     df["Date"] = df["Date"].dt.strftime("%d %b %y")
 
