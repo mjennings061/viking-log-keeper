@@ -6,37 +6,11 @@ This file handles log sheet extraction and sanitisation.
 # Get packages.
 import datetime as dt
 from pathlib import Path
-from typing import Tuple, Union
+from typing import Tuple
 import pandas as pd
-from tqdm import tqdm
 
 # User defined modules.
 from log_keeper import logger
-
-
-def ingest_log_sheet(file_path: str) -> pd.DataFrame:
-    """
-    Extract data from an excel log sheet.
-    Output a pandas dataframe.
-
-    Parameters:
-    - file_path (str): The path to the excel log sheet file.
-
-    Returns:
-    - raw_df (pandas.DataFrame): The extracted data as a pandas dataframe.
-    """
-    # Validate the file path.
-    if not Path(file_path).is_file():
-        raise FileNotFoundError(f"File not found: {file_path}")
-    # Validate the file extension.
-    if Path(file_path).suffix != ".xlsx":
-        raise ValueError("Invalid file extension. Expected .xlsx")
-
-    # Read the excel file.
-    with pd.ExcelFile(file_path) as xls:
-        # Extract the launches.
-        raw_df = extract_launches(xls)
-    return raw_df
 
 
 def ingest_log_sheet_from_upload(file) -> Tuple[pd.DataFrame, pd.DataFrame]:
@@ -302,68 +276,3 @@ def sanitise_log_sheets(log_sheet_df):
     log_sheet_df.rename(columns={"2ndPilot": "SecondPilot"}, inplace=True)
 
     return log_sheet_df
-
-
-def collate_log_sheets(dir_path: Union[str, Path]) -> pd.DataFrame:
-    """
-    Collate all log sheets into a single dataframe
-    using the path to the log sheet directory.
-
-    Args:
-        dir_path (str): The path to the log sheet directory.
-
-    Returns:
-        pandas.DataFrame: The collated dataframe containing data
-            from all log sheets.
-
-    Raises:
-        FileNotFoundError: If no log sheets are found in the
-            specified directory.
-    """
-    # Convert to Path object.
-    dir_path = Path(dir_path)
-
-    # Get the directory contents.
-    FILE_NAME = "2965[BD]_*.xlsx"
-    dir_contents = dir_path.glob(f"{FILE_NAME}")
-    log_sheet_files = [x for x in dir_contents if x.is_file()]
-
-    # Check if list is empty.
-    if not log_sheet_files:
-        raise FileNotFoundError(f"No log sheets found in \n{dir_path}")
-
-    # Log the number of log sheets found.
-    logger.info("Found %d log sheets.", len(log_sheet_files))
-
-    # Extract data from each log sheet.
-    log_sheet_list = []
-    for file_path in tqdm(log_sheet_files,
-                          desc="Processing log sheets",
-                          unit="file"):
-        # Get the log sheet data.
-        try:
-            this_sheet_df = ingest_log_sheet(file_path)
-            log_sheet_list.append(this_sheet_df)
-        except Exception:   # pylint: disable=broad-except
-            if not file_path.name.endswith("_YYMMDD_ZEXXX.xlsx"):
-                warning_msg = f"Log sheet invalid: {file_path.name}"
-                tqdm.write(warning_msg)
-
-    # Concatenate the log sheets.
-    log_sheet_df = pd.concat(log_sheet_list, ignore_index=True)
-    logger.info("Done importing log sheets.")
-
-    # Sanitise the log sheets.
-    collated_df = sanitise_log_sheets(log_sheet_df)
-    return collated_df
-
-
-if __name__ == "__main__":
-    # Test the collate function.
-    test_dir_path = "/home/michaeljennings/Downloads"
-    test_collated_df = collate_log_sheets(test_dir_path)
-    logger.info(test_collated_df.head())
-
-    # Test the ingest function from an upload.
-    upload_collated_df = ingest_log_sheet_from_upload(test_dir_path)
-    logger.info(upload_collated_df.head())

@@ -15,10 +15,6 @@
 
 ## Installation
 
-1. Sync your squadron sharepoint using OneDrive:
-
-    ![image](https://github.com/mjennings061/viking-log-keeper/assets/24479573/e9c856aa-48c3-429d-9685-d3b586538ea2)
-
 1. Create a directory on your sharepoint to store the log sheets e.g. `Log Sheets`.
 
 1. Save the `2965B_YYMMDD_ZEXXX.xlsx` template (See `docs/`) into the `Log Sheets` directory.
@@ -68,7 +64,7 @@
     > but logins are not persisted across refreshes. Rotating it logs everyone
     > out once.
 
-1. run the following command:
+1. From the folder that holds `.streamlit/secrets.toml`, run the following command:
 
     ```bash
     viking-dashboard

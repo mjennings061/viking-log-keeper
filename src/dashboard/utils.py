@@ -23,39 +23,6 @@ logger = logging.getLogger(__name__)
 LOGO_PATH = Path(__file__).resolve().parent / "media/2fts-logo.png"
 
 
-def is_streamlit_running() -> bool:
-    """Check if Streamlit is running.
-
-    Returns:
-        bool: True if Streamlit is running, False otherwise.
-    """
-    try:
-        import streamlit as st
-        # Check if Streamlit is running by accessing a Streamlit attribute
-        if hasattr(st, 'runtime') and st.runtime.exists():
-            return True
-        else:
-            return False
-    except ImportError:
-        return False
-
-
-def main():
-    """Run utils as a Streamlit app e.g.
-    python -m streamlit run src/dashboard/utils.py"""
-    # Create a Streamlit app.
-    import streamlit as st
-    st.title("Streamlit App")
-
-    # Check if Streamlit is running.
-    if is_streamlit_running():
-        logger.info("Streamlit is running.")
-        st.write("Streamlit is running.")
-    else:
-        logger.info("Streamlit is not running.")
-        st.write("Streamlit is not running.")
-
-
 def get_financial_year(df) -> int:
     """Get the financial year from the last df entry.
 
@@ -642,7 +609,3 @@ def get_weekends(
     # Filter for weekends (5=Saturday, 6=Sunday) and convert to date objects
     weekends = [date.date() for date in all_dates if date.weekday() in [5, 6]]
     return weekends
-
-
-if __name__ == "__main__":
-    main()
