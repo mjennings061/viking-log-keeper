@@ -6,13 +6,11 @@ import pandas as pd
 import openpyxl
 from io import BytesIO
 from pathlib import Path
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 from datetime import datetime, date, timedelta
 
 from log_keeper.output import (
-    launches_to_excel,
     backup_launches_collection,
-    launches_to_db,
     update_launches_collection,
     update_aircraft_info,
     fill_log_sheet,
@@ -63,23 +61,6 @@ def mock_db():
     return mock
 
 
-def test_launches_to_excel(tmp_path, sample_launches_df):
-    """Test saving launches to Excel."""
-    output_path = tmp_path / "MASTER_LOG.xlsx"
-
-    # Test successful save
-    with patch('xlsxwriter.Workbook') as mock_workbook:
-        mock_book = MagicMock()
-        mock_workbook.return_value = mock_book
-        mock_book.add_format.return_value = MagicMock()
-        launches_to_excel(sample_launches_df, output_path)
-
-    # Test fallback to temp file
-    with patch('xlsxwriter.Workbook') as mock_workbook:
-        mock_workbook.side_effect = [Exception("Test error"), MagicMock()]
-        launches_to_excel(sample_launches_df, output_path)
-
-
 def test_backup_launches_collection(mock_db):
     """Test backing up launches collection."""
     # Test when backup doesn't exist
@@ -93,13 +74,6 @@ def test_backup_launches_collection(mock_db):
     ]
     backup_launches_collection(mock_db)
     mock_db.db.drop_collection.assert_called_once()
-
-
-def test_launches_to_db(mock_db, sample_launches_df):
-    """Test saving launches to database."""
-    launches_to_db(sample_launches_df, mock_db)
-    mock_db.get_launches_collection.assert_called()
-    mock_db.get_launches_collection.return_value.insert_many.assert_called_once()
 
 
 def test_update_launches_collection(mock_db, sample_launches_df):

@@ -808,8 +808,7 @@ def main():
 def display_dashboard():
     """Run the Streamlit app."""
     logger.info("Running Streamlit app.")
-    subprocess.run(["streamlit", "run", "src/dashboard/main.py"],
-                   check=True)
+    subprocess.run(["streamlit", "run", str(Path(__file__))], check=True)
 
 
 if __name__ == '__main__':

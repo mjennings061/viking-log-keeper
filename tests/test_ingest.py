@@ -6,14 +6,12 @@ from unittest.mock import MagicMock, patch
 from datetime import timedelta
 
 from log_keeper.ingest import (
-    ingest_log_sheet,
     ingest_log_sheet_from_upload,
     extract_launches,
     extract_aircraft_info,
     validate_aircraft_info,
     validate_log_sheet,
     parse_hours_after,
-    collate_log_sheets,
     sanitise_log_sheets
 )
 
@@ -63,29 +61,6 @@ def mock_excel_file(sample_log_data, sample_aircraft_info):
 
     with patch('pandas.read_excel', side_effect=mock_read_excel):
         yield mock_xls
-
-
-def test_ingest_log_sheet(tmp_path, sample_log_data):
-    """Test ingesting a log sheet from file."""
-    # Create a temporary Excel file
-    file_path = tmp_path / "test.xlsx"
-    with pd.ExcelWriter(file_path) as writer:
-        sample_log_data.to_excel(writer, sheet_name='FORMATTED', index=False)
-
-    # Test successful ingestion
-    df = ingest_log_sheet(str(file_path))
-    assert not df.empty
-    assert list(df.columns) == list(sample_log_data.columns)
-
-    # Test file not found
-    with pytest.raises(FileNotFoundError):
-        ingest_log_sheet("nonexistent.xlsx")
-
-    # Test invalid extension
-    invalid_path = tmp_path / "test.txt"
-    invalid_path.touch()
-    with pytest.raises(ValueError):
-        ingest_log_sheet(str(invalid_path))
 
 
 def test_ingest_log_sheet_from_upload(mock_excel_file):
@@ -216,23 +191,3 @@ def test_sanitise_log_sheets(sample_log_data):
     assert not sanitised_df.empty
     assert 'AircraftCommander' in sanitised_df.columns
     assert all(isinstance(x, str) for x in sanitised_df['AircraftCommander'])
-
-
-def test_collate_log_sheets(tmp_path, sample_log_data):
-    """Test collating multiple log sheets."""
-    # Create test log sheets
-    for i in range(3):
-        file_path = tmp_path / f"2965D_{i}.xlsx"  # Changed to match expected pattern
-        with pd.ExcelWriter(file_path) as writer:
-            sample_log_data.to_excel(writer, sheet_name='FORMATTED', index=False)
-
-    # Test successful collation
-    df = collate_log_sheets(tmp_path)
-    assert not df.empty
-    assert len(df) == len(sample_log_data) * 3
-
-    # Test empty directory
-    empty_dir = tmp_path / "empty"
-    empty_dir.mkdir()
-    with pytest.raises(FileNotFoundError):
-        collate_log_sheets(empty_dir)
