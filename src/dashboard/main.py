@@ -10,6 +10,10 @@ import streamlit as st
 import pandas as pd
 from pathlib import Path
 from urllib.parse import urlparse
+from pymongo.errors import ConfigurationError, ConnectionFailure
+
+# Database is down or its address is wrong which is not the same as a bad password
+DATABASE_DOWN = (ConfigurationError, ConnectionFailure)
 
 # Ensure the src directory is in the sys.path.
 src_path = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
@@ -482,6 +486,15 @@ def show_data_dashboard(db: Database, cookie_manager):
     nav.run()
 
 
+def _show_database_down(error: Exception) -> None:
+    """Tell the user the database can't be reached, and log why.
+
+    Args:
+        error (Exception): What pymongo raised."""
+    logger.error("Could not reach the database: %s", error)
+    st.error("Can't reach the database. Try again shortly.")
+
+
 def login(username: str, password: str):
     """Login to the dashboard.
 
@@ -501,8 +514,13 @@ def login(username: str, password: str):
         return
 
     # Validate the password.
-    client = Client(db_user)
-    if client.log_in():
+    try:
+        client = Client(db_user)
+        logged_in = client.log_in()
+    except DATABASE_DOWN as exc:
+        _show_database_down(exc)
+        return
+    if logged_in:
         # User is authenticated remove the form.
         # Clear any prior user's cached data before starting the new session.
         _clear_user_data()
@@ -558,10 +576,17 @@ def restore_session(cookie_manager):
             password=password,
             uri=st.secrets["MONGO_URI"],
         ))
+        logged_in = client.log_in()
     except ValueError:
-        client = None
+        client, logged_in = None, False
+    except DATABASE_DOWN as exc:
+        # Keep the cookie so they're still signed in once it's back
+        _show_database_down(exc)
+        # No point showing the sign-in form while it's down
+        st.button("Try again")
+        st.stop()
 
-    if client and client.log_in():
+    if logged_in:
         st.session_state["authenticated"] = True
         st.session_state["client"] = client
         st.session_state["_auth_token"] = token

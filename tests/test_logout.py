@@ -6,6 +6,7 @@ accounts: a previous user's db_name leaked past logout into the next login."""
 from unittest.mock import MagicMock, patch
 
 import pytest
+from pymongo.errors import ServerSelectionTimeoutError
 
 from dashboard import main
 
@@ -82,3 +83,43 @@ def test_set_db_builds_database_for_valid_name(session_state):
 
     db_cls.assert_called_once_with(client=client, database_name="661vgs")
     assert session_state["log_sheet_db"] is fake_db
+
+
+DATABASE_DOWN_MESSAGE = "Can't reach the database. Try again shortly."
+
+
+def test_login_reports_database_down(session_state):
+    """A database outage at sign-in shows a clear message, not a crash."""
+    with (
+        patch.object(main, "Client") as client,
+        patch.object(main.st, "secrets", {"MONGO_URI": "db.example.net"}),
+        patch.object(main.st, "error") as show_error,
+    ):
+        client.return_value.log_in.side_effect = ServerSelectionTimeoutError("down")
+        main.login("661vgs", "pw")
+
+    show_error.assert_called_once_with(DATABASE_DOWN_MESSAGE)
+    assert "authenticated" not in session_state
+
+
+def test_restore_keeps_cookie_when_database_down(session_state):
+    """An outage on page return keeps the sign-in cookie for the next go."""
+    cookie_manager = MagicMock()
+    cookie_manager.get_all.return_value = {"cookie": "present"}
+    with (
+        patch.object(main, "persistence_available", return_value=True),
+        patch.object(main, "decrypt_credentials", return_value=("661vgs", "pw")),
+        patch.object(main, "Client") as client,
+        patch.object(main, "clear_auth_cookie") as clear_cookie,
+        patch.object(main.st, "secrets", {"MONGO_URI": "db.example.net"}),
+        patch.object(main.st, "error") as show_error,
+        patch.object(main.st, "stop", side_effect=SystemExit) as stop,
+        pytest.raises(SystemExit),
+    ):
+        client.return_value.log_in.side_effect = ServerSelectionTimeoutError("down")
+        main.restore_session(cookie_manager)
+
+    show_error.assert_called_once_with(DATABASE_DOWN_MESSAGE)
+    stop.assert_called_once()
+    clear_cookie.assert_not_called()
+    assert "authenticated" not in session_state

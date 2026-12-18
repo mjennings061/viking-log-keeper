@@ -1,0 +1,7 @@
+[client]
+# Users get a plain message and the details go to the logs
+showErrorDetails = "none"
+
+[server]
+# A log sheet is about 70 KB so 5 MB is loads
+maxUploadSize = 5

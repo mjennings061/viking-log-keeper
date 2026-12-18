@@ -5,6 +5,7 @@ import random
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Optional
+from urllib.parse import quote_plus
 
 import pandas as pd
 from pymongo.collection import Collection
@@ -46,7 +47,9 @@ class DbUser:
 
         Returns:
             str: The connection string."""
-        return f"mongodb+srv://{self.username}:{self.password}@{self.uri}"
+        # Odd characters like @ in a password would break the address
+        user, password = quote_plus(self.username), quote_plus(self.password)
+        return f"mongodb+srv://{user}:{password}@{self.uri}"
 
 
 class Client(MongoClient):
@@ -57,7 +60,6 @@ class Client(MongoClient):
             db_user.get_connection_string(),
             server_api=ServerApi("1"),
             tls=True,
-            tlsAllowInvalidCertificates=True,
         )
         self.db_user = db_user
         self._authenticated = False
