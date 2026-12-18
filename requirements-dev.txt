@@ -1,0 +1,6 @@
+-r requirements.txt
+pytest~=9.2.0
+pytest-playwright~=0.10.0
+python-dotenv~=1.2.4
+ruff~=0.15.14
+setuptools~=84.2.1

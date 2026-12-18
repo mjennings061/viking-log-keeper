@@ -9,7 +9,6 @@ from typing import List
 import numpy as np
 import openmeteo_requests
 import pandas as pd
-import requests_cache
 from retry_requests import retry
 
 
@@ -59,8 +58,8 @@ class WeatherFetcher:
 
     def _fetch_weather_data(self):
         """Get weather data from Open Meteo API."""
-        cache_session = requests_cache.CachedSession(".cache", expire_after=-1)
-        retry_session = retry(cache_session, retries=5, backoff_factor=0.2)
+        # The weather ends up in the database so no need to keep a copy here
+        retry_session = retry(retries=5, backoff_factor=0.2)
         openmeteo = openmeteo_requests.Client(session=retry_session)
 
         # Set parameters.

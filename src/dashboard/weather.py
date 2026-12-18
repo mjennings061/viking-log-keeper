@@ -89,13 +89,14 @@ def weather_page(db: Database, launches_df: pd.DataFrame):
                 state="complete",
             )
             logger.info("Weather data fetched successfully.")
-        except Exception as e:
+        except Exception:
+            logger.exception("Weather fetch failed.")
             status.update(
                 label="Error fetching weather data.",
                 expanded=True,
                 state="error",
             )
-            st.error(f"Error fetching weather data: {e}")
+            st.error("Couldn't fetch the weather. Try again shortly.")
             return
 
     # Display the weather data.

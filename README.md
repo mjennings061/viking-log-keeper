@@ -8,6 +8,7 @@
 
 1. [Installation](#installation)
 1. [Usage](#usage)
+1. [Python Dashboard](#python-dashboard)
 1. [Contribution](#contribution)
 1. [Testing](#testing)
 1. [Support](#support)
@@ -25,7 +26,7 @@
 
     ![image](https://github.com/mjennings061/viking-log-keeper/assets/24479573/0b826db1-fbf1-43e0-b07a-389521f9f697)
 
-1. Sign up to [MongoDB Atlas](https://cloud.mongodb.com). Contact the project owner for access to the database.
+1. Ask the project owner for your squadron's dashboard username and password.
 
 ## Usage
 
@@ -41,11 +42,11 @@
 
 ## Python Dashboard
 
-1. The log keeper comes with a python dashboard for viewing statistics. To run the dashboard, setup the secrets. NOTE, you must have a MongoDB Atlas account and access to the database (get this from the project owner).:
+1. To run the dashboard yourself, set up the secrets. Get the database address and ops form link from the project owner:
 
     ```bash
-    echo "MONGO_URI=<YOUR_MONGO_URI>" > .streamlit/secrets.toml
-    echo "OPS_FORM_URL=<YOUR_OPS_FORM_URL>" >> .streamlit/secrets.toml
+    echo 'MONGO_URI = "<YOUR_MONGO_URI>"' > .streamlit/secrets.toml
+    echo 'OPS_FORM_URL = "<YOUR_OPS_FORM_URL>"' >> .streamlit/secrets.toml
     # COOKIE_SECRET keeps users logged in across page refreshes. Generate one:
     echo "COOKIE_SECRET=\"$(python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')\"" >> .streamlit/secrets.toml
     ```
@@ -64,19 +65,33 @@
     > but logins are not persisted across refreshes. Rotating it logs everyone
     > out once.
 
-1. From the folder that holds `.streamlit/secrets.toml`, run the following command:
+1. From the repo folder, install the app and start it:
 
     ```bash
+    pip install .
     viking-dashboard
     ```
 
     ![image](https://github.com/mjennings061/viking-log-keeper/assets/24479573/5939a9e6-9dc9-41a2-ab27-60f929ff1214)
 
+### Run in a container
+
+The image builds on Docker's free hardened Python image, so log in once with your Docker Hub account first:
+
+```bash
+docker login dhi.io
+docker build -t viking-dashboard .
+docker run --rm --read-only --tmpfs /tmp --cap-drop ALL \
+    -p 127.0.0.1:8080:8080 \
+    -v "$PWD/.streamlit/secrets.toml:/secrets/secrets.toml:ro" \
+    viking-dashboard
+```
+
+Then open <http://localhost:8080>. The secrets file is passed in when the container starts and is never copied into the image.
+
 ## Contribution
 
-- Ensure [Python 3.14](https://www.python.org/downloads/windows/) is installed and `python.exe` is [added to the path](https://realpython.com/add-python-to-path/):
-
-![image](https://github.com/mjennings061/viking-log-keeper/assets/24479573/f2d58a92-752c-426e-878f-832cfcf7e175)
+- Install [Python 3.14](https://www.python.org/downloads/).
 
 - [Issue Tracker](https://github.com/mjennings061/viking-log-keeper/issues)
 
@@ -87,6 +102,7 @@
 To run the tests, run the following commands:
 
 ```bash
+pip install -r requirements-dev.txt
 playwright install
 python -m pytest
 ```

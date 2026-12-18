@@ -1,0 +1,7 @@
+# Only send what the app needs so secrets can never sneak in
+*
+!requirements.txt
+!src/
+!.streamlit/config.toml
+**/__pycache__
+**/*.egg-info
