@@ -1,0 +1,74 @@
+name: Deploy to Cloud Run
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-viking-dashboard
+  cancel-in-progress: false
+
+env:
+  PROJECT_ID: vgs-stars-dev
+  SERVICE: viking-dashboard
+  REGION: europe-west2
+  IMAGE: europe-west2-docker.pkg.dev/vgs-stars-dev/cloud-run-source-deploy/viking-dashboard:${{ github.sha }}
+
+jobs:
+  test:
+    uses: ./.github/workflows/python-package.yml
+    secrets: inherit
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # The hardened base image needs a Docker Hub login to pull
+      - uses: docker/login-action@v3
+        with:
+          registry: dhi.io
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_TOKEN }}
+
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: projects/746685680538/locations/global/workloadIdentityPools/github/providers/github
+          service_account: dashboard-deployer@vgs-stars-dev.iam.gserviceaccount.com
+
+      - uses: google-github-actions/setup-gcloud@v3
+
+      - name: Build and push
+        run: |
+          gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
+          docker build -t "$IMAGE" .
+          docker push "$IMAGE"
+
+      # Public access was set once by hand, so the deployer cannot change who can open the site
+      - name: Deploy
+        run: |
+          gcloud run deploy "$SERVICE" \
+            --image "$IMAGE" \
+            --project "$PROJECT_ID" \
+            --region "$REGION" \
+            --service-account "dashboard@$PROJECT_ID.iam.gserviceaccount.com" \
+            --memory 1Gi \
+            --cpu 1 \
+            --min-instances 0 \
+            --max-instances 1 \
+            --timeout 3600 \
+            --session-affinity \
+            --set-secrets "/secrets/secrets.toml=dashboard-secrets:latest"
+
+      - name: Check the page answers
+        run: |
+          URL="$(gcloud run services describe "$SERVICE" \
+            --project "$PROJECT_ID" --region "$REGION" \
+            --format 'value(status.url)')"
+          curl -fsS --retry 5 --retry-delay 5 --retry-connrefused "$URL/_stcore/health"
