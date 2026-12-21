@@ -1,2 +1,3 @@
 include src/dashboard/media/*.png
+include src/dashboard/*.html
 include requirements.txt

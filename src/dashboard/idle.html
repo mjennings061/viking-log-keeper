@@ -1,0 +1,41 @@
+<style>[data-testid="stElementContainer"]:has(.stHtml script) { display: none; }</style>
+<script>
+(() => {
+  // The old site has no pause page so leave it alone
+  if (window.idleTimer || location.hostname.endsWith(".streamlit.app")) return;
+
+  const LIMIT = 15 * 60 * 1000;
+  // Never pause while someone is in the middle of one of these
+  const BUSY = [
+    '.stApp[data-test-script-state="running"]',
+    '[data-testid="stFileChipIconSpinner"]',
+    '[data-testid="stDialog"] [data-testid="stBaseButton-primary"]',
+    '[data-testid="stPopoverBody"]',
+    ".st-key-roster_code",
+    '[class*="st-key-yd_check_"]:focus-within',
+  ].join();
+  // Someone has typed something but not pressed Enter yet
+  const unsentWords = () =>
+    [...document.querySelectorAll('[data-testid="InputInstructions"]')]
+      .some((hint) => hint.textContent.includes("Enter to apply"));
+
+  let lastTouched = Date.now();
+  const touched = () => { lastTouched = Date.now(); };
+  const listen = (target) => {
+    for (const name of ["pointermove", "pointerdown", "keydown", "wheel"]) {
+      target.addEventListener(name, touched, { capture: true, passive: true });
+    }
+  };
+  listen(window);
+
+  window.idleTimer = setInterval(() => {
+    // Moving the mouse over a table counts too
+    for (const frame of document.querySelectorAll("iframe")) listen(frame.contentWindow);
+    if (Date.now() - lastTouched < LIMIT || !navigator.onLine) return;
+    if (document.querySelector(BUSY) || unsentWords()) return;
+    sessionStorage.setItem("pausedFrom", location.pathname);
+    sessionStorage.setItem("pausedFilters", location.search);
+    location.replace("/paused");
+  }, 30 * 1000);
+})();
+</script>

@@ -522,6 +522,7 @@ def date_filter(df: pd.DataFrame, key: str = "date_filter"):
         ],
         index=0,
         help="Select the filter option",
+        bind="query-params",
         key=f"{key}_filter_radio"  # 👈 unique key per use
     )
 
@@ -533,6 +534,7 @@ def date_filter(df: pd.DataFrame, key: str = "date_filter"):
             min_value=min_date,
             max_value=max_date,
             help="Select the date range",
+            bind="query-params",
             key=f"{key}_date_range"  # 👈 unique key per use
         )
 
@@ -563,6 +565,7 @@ def date_filter(df: pd.DataFrame, key: str = "date_filter"):
             "Select Financial Year",
             financial_years,
             index=financial_years.index(financial_year),
+            bind="query-params",
             key=f"{key}_financial_year",  # 👈 unique key per use
             help="Select the financial year to filter by."
         )

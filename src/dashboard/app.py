@@ -2,17 +2,19 @@
 
 import logging
 import os
+from pathlib import Path
 from secrets import compare_digest
 
 import streamlit as st
 from starlette.datastructures import Headers
 from starlette.middleware import Middleware
-from starlette.responses import PlainTextResponse
+from starlette.responses import FileResponse, PlainTextResponse
 from starlette.routing import Route
 from starlette.websockets import WebSocketClose
 
 # Same logger as the rest of the dashboard but borrowed by name as we start first
 logger = logging.getLogger("dashboard")
+PAUSED_PAGE = Path(__file__).with_name("paused.html")
 
 # Stamped on every response so browsers play it safe
 SECURITY_HEADERS = [
@@ -82,6 +84,9 @@ class CloudflareOnly:
 
 app = st.App(
     "main.py",
-    routes=[Route("/health", lambda _request: PlainTextResponse("ok"))],
+    routes=[
+        Route("/health", lambda _request: PlainTextResponse("ok")),
+        Route("/paused", lambda _request: FileResponse(PAUSED_PAGE)),
+    ],
     middleware=[Middleware(SecurityHeaders), Middleware(CloudflareOnly)],
 )
