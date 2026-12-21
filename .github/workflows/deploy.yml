@@ -22,7 +22,9 @@ jobs:
 
   deploy:
     needs: test
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: read
       id-token: write
@@ -50,7 +52,7 @@ jobs:
           docker build -t "$IMAGE" .
           docker push "$IMAGE"
 
-      # Public access was set once by hand, so the deployer cannot change who can open the site
+      # Anyone can already open the site and this step leaves that as it is
       - name: Deploy
         run: |
           gcloud run deploy "$SERVICE" \
@@ -66,7 +68,7 @@ jobs:
             --session-affinity \
             --set-secrets "/secrets/secrets.toml=dashboard-secrets:latest"
 
-      - name: Check the page answers
+      - name: Check the server started
         run: |
           URL="$(gcloud run services describe "$SERVICE" \
             --project "$PROJECT_ID" --region "$REGION" \
