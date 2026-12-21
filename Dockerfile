@@ -18,7 +18,7 @@ COPY --from=builder /venv /venv
 COPY .streamlit/config.toml .streamlit/config.toml
 COPY src ./src
 EXPOSE 8080
-CMD ["streamlit", "run", "src/dashboard/main.py", \
+CMD ["streamlit", "run", "src/dashboard/app.py", \
      "--server.port=8080", \
      "--server.address=0.0.0.0", \
      "--server.headless=true", \

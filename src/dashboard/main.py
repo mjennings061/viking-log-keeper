@@ -833,7 +833,8 @@ def main():
 def display_dashboard():
     """Run the Streamlit app."""
     logger.info("Running Streamlit app.")
-    subprocess.run(["streamlit", "run", str(Path(__file__))], check=True)
+    app_path = Path(__file__).with_name("app.py")
+    subprocess.run(["streamlit", "run", str(app_path)], check=True)
 
 
 if __name__ == '__main__':
