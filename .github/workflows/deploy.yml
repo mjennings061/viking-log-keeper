@@ -69,7 +69,10 @@ jobs:
             --timeout 3600 \
             --session-affinity \
             --set-secrets "/secrets/secrets.toml=dashboard-secrets:latest" \
-            --set-env-vars "STREAMLIT_SERVER_ALLOWED_HOSTS=$HOST"
+            --set-env-vars "STREAMLIT_SERVER_ALLOWED_HOSTS=$HOST,STREAMLIT_SERVER_CORS_ALLOWED_ORIGINS=https://dashboard.2fts.tech"
 
       - name: Check the server started
         run: curl -fsS --retry 5 --retry-delay 5 --retry-connrefused "https://$HOST/health"
+
+      - name: Check nobody can skip Cloudflare
+        run: test "$(curl -sS -o /dev/null -w '%{http_code}' "https://$HOST/")" = 403

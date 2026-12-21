@@ -8,5 +8,6 @@
   "routes": [{ "pattern": "dashboard.2fts.tech", "custom_domain": true }],
   // An hour wider than the UK day so it covers summer and winter
   "triggers": { "crons": ["*/10 6-16 * * *"] },
+  "observability": { "logs": { "enabled": true, "invocation_logs": false } },
   "secrets": { "required": ["PROXY_SECRET"] }
 }
