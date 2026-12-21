@@ -91,6 +91,8 @@ Then open <http://localhost:8080>. The secrets file is passed in when the contai
 
 ## Contribution
 
+- After changing the Cloudflare script, put it live with `npx wrangler@4 deploy --config cloudflare/wrangler.jsonc`.
+
 - Install [Python 3.14](https://www.python.org/downloads/).
 
 - [Issue Tracker](https://github.com/mjennings061/viking-log-keeper/issues)

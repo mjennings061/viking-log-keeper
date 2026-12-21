@@ -1,9 +1,18 @@
 """app.py - Serves the dashboard with its own routes and safety headers."""
 
+import logging
+import os
+from secrets import compare_digest
+
 import streamlit as st
+from starlette.datastructures import Headers
 from starlette.middleware import Middleware
 from starlette.responses import PlainTextResponse
 from starlette.routing import Route
+from starlette.websockets import WebSocketClose
+
+# Same logger as the rest of the dashboard but borrowed by name as we start first
+logger = logging.getLogger("dashboard")
 
 # Stamped on every response so browsers play it safe
 SECURITY_HEADERS = [
@@ -38,8 +47,41 @@ class SecurityHeaders:
         await self.app(scope, receive, send_with_headers)
 
 
+class CloudflareOnly:
+    """Turns away anyone who did not come in through Cloudflare.
+
+    Args:
+        app: The app to wrap.
+    """
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        """Let the request in if it carries the secret or asks for health."""
+        # Only copies on a laptop get away without a secret
+        secret = st.secrets.get("PROXY_SECRET")
+        if not secret and "K_SERVICE" in os.environ:
+            raise RuntimeError("PROXY_SECRET is missing from dashboard-secrets")
+        is_visit = scope["type"] in ("http", "websocket")
+        if not secret or not is_visit or scope["path"] == "/health":
+            await self.app(scope, receive, send)
+            return
+
+        given = Headers(scope=scope).get("x-proxy-secret", "")
+        if compare_digest(given.encode(), secret.encode()):
+            await self.app(scope, receive, send)
+            return
+
+        logger.warning("Turned away a visitor without the right Cloudflare secret.")
+        refuse = WebSocketClose(1008)
+        if scope["type"] == "http":
+            refuse = PlainTextResponse("Please use https://dashboard.2fts.tech", 403)
+        await refuse(scope, receive, send)
+
+
 app = st.App(
     "main.py",
     routes=[Route("/health", lambda _request: PlainTextResponse("ok"))],
-    middleware=[Middleware(SecurityHeaders)],
+    middleware=[Middleware(SecurityHeaders), Middleware(CloudflareOnly)],
 )
