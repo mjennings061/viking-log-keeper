@@ -65,7 +65,7 @@ def streamlit_app(tmp_path_factory):
         [
             "streamlit",
             "run",
-            "src/dashboard/main.py",
+            "src/dashboard/app.py",
             "--server.port=8501",
             "--server.headless=true",
             "--browser.gatherUsageStats=false",
@@ -178,6 +178,17 @@ def test_root_page_loads(page: Page):
     """Test that the root page loads and shows login form."""
     page.goto(BASE_URL)
     expect(page.get_by_test_id("stForm")).to_be_visible()
+
+
+def test_health_and_safety_headers():
+    """Test the health route answers and every response has the safety headers."""
+    for path in ("/health", "/"):
+        response = requests.get(BASE_URL + path, timeout=5, verify=False)
+        assert response.status_code == 200
+        assert response.headers["X-Content-Type-Options"] == "nosniff"
+        assert response.headers["Content-Security-Policy"] == "frame-ancestors 'self'"
+        assert response.headers["Cross-Origin-Opener-Policy"] == "same-origin"
+        assert response.headers["Referrer-Policy"] == "strict-origin-when-cross-origin"
 
 
 def test_login_with_invalid_credentials(page: Page):
