@@ -1,0 +1,12 @@
+{
+  "name": "dashboard-proxy",
+  "main": "worker.js",
+  "account_id": "12ab8d115c38af3d7a8c54b7ee0a50dd",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "dashboard.2fts.tech", "custom_domain": true }],
+  // An hour wider than the UK day so it covers summer and winter
+  "triggers": { "crons": ["*/10 6-16 * * *"] },
+  "secrets": { "required": ["PROXY_SECRET"] }
+}
