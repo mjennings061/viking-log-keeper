@@ -4,14 +4,15 @@
 name: Python package
 
 on:
-  push:
-    branches: [ "main" ]
   pull_request:
     branches: [ "main" ]
+  # Pushes to main run these tests through deploy.yml
+  workflow_call:
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
