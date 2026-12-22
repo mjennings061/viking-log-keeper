@@ -530,7 +530,7 @@ def date_filter(df: pd.DataFrame, key: str = "date_filter"):
         # Use Streamlit's date_input with a range selection.
         date_range = st.sidebar.date_input(
             "Select Date Range",
-            value=(default_min_date, default_max_date),
+            value=(max(default_min_date, min_date), default_max_date),
             min_value=min_date,
             max_value=max_date,
             help="Select the date range",

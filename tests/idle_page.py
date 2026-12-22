@@ -16,7 +16,10 @@ def edit() -> None:
 
 st.text_input("Comment")
 st.date_input("Check by", key="yd_check_today")
-st.file_uploader("Log sheet")
+if st.file_uploader("Log sheet"):
+    st.button("Store template", key="store_template")
+if st.button("Email code"):
+    st.text_input("Code", key="roster_code")
 if st.button("Edit"):
     edit()
 with st.popover("Reject"):

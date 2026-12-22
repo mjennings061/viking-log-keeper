@@ -90,6 +90,9 @@ _USER_DATA_KEYS = (
     "roster_step", "roster_nonce", "roster_person",
     # The "Signed out" toast from logout is not for the next person.
     "roster_flash",
+    # The next person gets to pick their own dates
+    "filter_quarter", "main_filter_filter_radio",
+    "main_filter_date_range", "main_filter_financial_year",
 )
 
 

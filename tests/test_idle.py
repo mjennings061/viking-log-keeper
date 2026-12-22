@@ -73,6 +73,22 @@ def start_upload(tab: Page) -> None:
     tab.locator("input[type=file]").set_input_files(sheet)
 
 
+def pick_template(tab: Page) -> None:
+    """Choose a template but forget to store it."""
+    tab.locator("input[type=file]").set_input_files(__file__)
+    expect(tab.get_by_role("button", name="Store template")).to_be_visible()
+
+
+def test_code_box_waits_half_an_hour(tab):
+    """Someone waiting for an emailed code gets 30 minutes."""
+    tab.get_by_role("button", name="Email code").click()
+    expect(tab.get_by_label("Code")).to_be_visible()
+    leave_alone(tab, 28)
+    expect(tab).not_to_have_url(PAUSED)
+    leave_alone(tab, 3)
+    expect(tab).to_have_url(PAUSED)
+
+
 def test_idle_tab_pauses_after_15_minutes(tab):
     """Moving the mouse starts the 15 minutes again."""
     leave_alone(tab, 14)
@@ -84,7 +100,8 @@ def test_idle_tab_pauses_after_15_minutes(tab):
 
 
 @pytest.mark.parametrize(
-    "busy", [type_comment, type_date, open_edit, open_reject, start_upload]
+    "busy",
+    [type_comment, type_date, open_edit, open_reject, start_upload, pick_template],
 )
 def test_busy_tab_never_pauses(tab, busy):
     """Unsaved changes and running uploads keep the tab open."""

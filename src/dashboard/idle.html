@@ -11,8 +11,8 @@
     '[data-testid="stFileChipIconSpinner"]',
     '[data-testid="stDialog"] [data-testid="stBaseButton-primary"]',
     '[data-testid="stPopoverBody"]',
-    ".st-key-roster_code",
-    '[class*="st-key-yd_check_"]:focus-within',
+    ".st-key-store_template",
+    '[data-testid="stDateInputCalendar"]',
   ].join();
   // Someone has typed something but not pressed Enter yet
   const unsentWords = () =>
@@ -29,9 +29,13 @@
   listen(window);
 
   window.idleTimer = setInterval(() => {
-    // Moving the mouse over a table counts too
-    for (const frame of document.querySelectorAll("iframe")) listen(frame.contentWindow);
-    if (Date.now() - lastTouched < LIMIT || !navigator.onLine) return;
+    // Moving the mouse over a table counts too but only if the table turned up
+    for (const frame of document.querySelectorAll("iframe")) {
+      if (frame.contentDocument) listen(frame.contentWindow);
+    }
+    // The emailed code only works for 30 minutes so stop waiting after that
+    const limit = document.querySelector(".st-key-roster_code") ? 2 * LIMIT : LIMIT;
+    if (Date.now() - lastTouched < limit || !navigator.onLine) return;
     if (document.querySelector(BUSY) || unsentWords()) return;
     sessionStorage.setItem("pausedFrom", location.pathname);
     sessionStorage.setItem("pausedFilters", location.search);
