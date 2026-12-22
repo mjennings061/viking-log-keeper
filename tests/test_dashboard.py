@@ -233,6 +233,24 @@ def test_login_persists_after_reload(page: Page):
     )
 
 
+def test_idle_tab_carries_on_signed_in(page: Page):
+    """A paused tab keeps its page and dates and never asks for the password."""
+    page.clock.install()
+    login_user(page)
+    page.wait_for_function("() => document.cookie.includes('vgs_auth')")
+    open_page(page, "Log Sheets")
+    heading = page.get_by_role("heading", name="Upload completed log sheets")
+    expect(heading).to_be_visible(timeout=15000)
+    page.get_by_test_id("stRadio").get_by_text("Last 12 Months").click()
+    page.wait_for_url("**/*Last*12*Months*")
+
+    page.clock.fast_forward("16:00")
+    page.get_by_role("link", name="Click to carry on").click()
+
+    expect(heading).to_be_visible(timeout=15000)
+    expect(page.get_by_role("radio", name="Last 12 Months")).to_be_checked()
+
+
 def test_logout_clears_session(page: Page):
     """Logging out clears the auth cookie and survives a reload."""
     login_user(page)

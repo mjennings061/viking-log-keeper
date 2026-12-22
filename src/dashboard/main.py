@@ -90,6 +90,9 @@ _USER_DATA_KEYS = (
     "roster_step", "roster_nonce", "roster_person",
     # The "Signed out" toast from logout is not for the next person.
     "roster_flash",
+    # The next person gets to pick their own dates
+    "filter_quarter", "main_filter_filter_radio",
+    "main_filter_date_range", "main_filter_financial_year",
 )
 
 
@@ -334,6 +337,7 @@ def show_data_dashboard(db: Database, cookie_manager):
         quarters,
         index=None,
         help="Select the quarter to display.",
+        bind="query-params",
         key="filter_quarter"
     )
 
@@ -774,6 +778,8 @@ def main():
     # Confiure the Streamlit app.
     configure_app(LOGO_PATH)
     show_logo(LOGO_PATH)
+    # Pause the page if nobody is using it because leaving it open costs money
+    st.html(Path(__file__).with_name("idle.html"), unsafe_allow_javascript=True)
 
     # Deep links are lost during the login reruns unless captured now.
     _capture_requested_page()

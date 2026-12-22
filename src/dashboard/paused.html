@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paused - VGS Dashboard</title>
+<style>
+:root { color-scheme: light dark; }
+body { display: grid; place-content: center; min-height: 100vh; margin: 0;
+       font: 1.125rem/1.5 system-ui, sans-serif; text-align: center; }
+a { padding: 0.75rem 1.5rem; border-radius: 0.5rem; background: #1f4e8c; color: #fff; }
+</style>
+</head>
+<body>
+<main>
+<h1>Paused</h1>
+<p>Nobody touched this page for a while.</p>
+<p><a id="resume" href="/">Click to carry on</a></p>
+</main>
+<script>
+// Take them back to the page and dates they were looking at
+const resume = document.getElementById("resume");
+resume.pathname = sessionStorage.getItem("pausedFrom") ?? "/";
+resume.search = sessionStorage.getItem("pausedFilters") ?? "";
+</script>
+</body>
+</html>
